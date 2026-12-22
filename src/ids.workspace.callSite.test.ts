@@ -10,7 +10,7 @@
  */
 
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from "vitest";
-import type { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import type { Client } from "@modelcontextprotocol/client";
 
 import { FAKE_ENV, recorder } from "../tests/helpers/fakeGoogle.js";
 import { bodyOf, connectInMemory } from "../tests/helpers/connect.js";

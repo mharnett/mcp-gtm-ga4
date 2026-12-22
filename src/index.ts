@@ -1,8 +1,7 @@
 #!/usr/bin/env node
 
-import { Server } from "@modelcontextprotocol/sdk/server/index.js";
-import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
-import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
+import { Server } from "@modelcontextprotocol/server";
+import { serveStdio } from "@modelcontextprotocol/server/stdio";
 import { readFileSync, existsSync, writeFileSync, mkdirSync, realpathSync } from "fs";
 import { join, dirname, resolve, isAbsolute } from "path";
 import { google, tagmanager_v2 } from "googleapis";
@@ -186,7 +185,7 @@ async function runAuth(): Promise<void> {
 // dispatch and the unit tests can't drift on what counts as the `auth` command.
 // The MCP server is built inside the non-auth branch below. It is exported so
 // tests can connect an in-memory transport and drive the real tools/list and
-// tools/call handlers; main() is the only production caller of connect().
+// tools/call handlers; main() serves stdio from buildServer() instead.
 let exportedServer: Server | undefined;
 export { exportedServer as server };
 
@@ -639,11 +638,16 @@ class GtmGa4Manager {
 
 const manager = new GtmGa4Manager();
 
-const server = new Server({ name: process.env.MCP_SERVER_NAME || __cliPkg.name, version: __cliPkg.version }, { capabilities: { tools: {} } });
-exportedServer = server;
-server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools: filterTools(tools) }));
+// One Server with the tools/list and tools/call handlers. serveStdio() calls it
+// once per connection (main()); tests drive the exported instance.
+function buildServer(): Server {
+  const server = new Server({ name: process.env.MCP_SERVER_NAME || __cliPkg.name, version: __cliPkg.version }, { capabilities: { tools: {} } });
+  server.setRequestHandler("tools/list", async () => ({ tools: filterTools(tools) }));
+  server.setRequestHandler("tools/call", callTool);
+  return server;
+}
 
-server.setRequestHandler(CallToolRequestSchema, async (request) => {
+async function callTool(request: { params: { name: string; arguments?: Record<string, unknown> } }) {
   const { name, arguments: args } = request.params;
   const ok = (data: any) => ({ content: [{ type: "text" as const, text: JSON.stringify(safeResponse(data, name), null, 2) }] });
 
@@ -687,9 +691,11 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
     else response.details = rawError.stack;
     // Size-limit error responses through safeResponse to prevent oversized payloads
     const safeErrorResponse = safeResponse(response, "error");
-    return { isError: true, content: [{ type: "text", text: JSON.stringify(safeErrorResponse, null, 2) }] };
+    return { isError: true, content: [{ type: "text" as const, text: JSON.stringify(safeErrorResponse, null, 2) }] };
   }
-});
+}
+
+exportedServer = buildServer();
 
 async function main() {
   try {
@@ -698,8 +704,9 @@ async function main() {
   } catch (err: any) {
     console.error(`[STARTUP WARNING] GTM workspace resolution failed: ${err.message}`);
   }
-  const transport = new StdioServerTransport();
-  await server.connect(transport);
+  // serveStdio answers both eras: a 2025 client's initialize and a 2026-07-28
+  // client's server/discover. server.connect() alone serves 2025 clients only.
+  serveStdio(buildServer);
   console.error(`[startup] MCP ${SERVER_NAME} server running`);
 }
 
