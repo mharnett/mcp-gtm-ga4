@@ -1,5 +1,16 @@
 # Changelog
 
+## [2.0.0](https://github.com/mharnett/mcp-gtm-ga4/compare/v1.3.2...v2.0.0) (2026-12-22)
+
+
+### ⚠ BREAKING CHANGES
+
+* requires Node 20 or later.
+
+### Features
+
+* move to MCP TypeScript SDK v2 (@modelcontextprotocol/server 2.6) and zod 4 ([#29](https://github.com/mharnett/mcp-gtm-ga4/issues/29)) ([3844f2e](https://github.com/mharnett/mcp-gtm-ga4/commit/3844f2e376d6fd8620d4025f7dfe34eb9d2ec0cd))
+
 ## [1.3.2](https://github.com/mharnett/mcp-gtm-ga4/compare/v1.3.1...v1.3.2) (2026-11-22)
 
 
