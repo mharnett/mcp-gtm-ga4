@@ -45,7 +45,7 @@ describe("tool ↔ handler exhaustiveness", () => {
     expect(
       missingHandler,
       `Tools declared in tools.ts but not handled in index.ts: ${missingHandler.join(", ")}. ` +
-        `Add a case in the CallToolRequestSchema switch or remove the tool declaration.`
+        `Add a case in the tools/call switch or remove the tool declaration.`
     ).toEqual([]);
   });
 
